@@ -46,6 +46,7 @@ const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 const STATE_ROW_ID = 'megantoro_v2';
 const ALLOWED_ADMIN_EMAILS = ['admin@megantoro.id'];
+
 const FEATURE_ICONS = {
   kk: Users,
   jimpitan: Wallet,
@@ -174,6 +175,14 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [toast, setToast] = useState('');
 
+  // State Autentikasi Admin (Supabase Auth Email & Password)
+  const [adminUser, setAdminUser] = useState(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
   // State Data Aplikasi
   const [stores, setStores] = useState(INITIAL_STORES);
   const [appData, setAppData] = useState(INITIAL_DATA);
@@ -181,6 +190,111 @@ export default function App() {
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 2800);
+  };
+
+  // Validasi email pengurus yang diizinkan
+  const isEmailAllowed = (email) => {
+    if (!email) return false;
+    if (ALLOWED_ADMIN_EMAILS.length === 0) return true;
+    return ALLOWED_ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(email.toLowerCase());
+  };
+
+  // Sinkronisasi sesi Supabase Auth saat aplikasi dimuat & berubah
+  useEffect(() => {
+    if (!supabase) return;
+
+    const checkSession = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const sessionUser = data?.session?.user || null;
+        if (sessionUser && isEmailAllowed(sessionUser.email)) {
+          setAdminUser(sessionUser);
+          setIsAdmin(true);
+        } else {
+          setAdminUser(null);
+          setIsAdmin(false);
+        }
+      } catch (err) {
+        console.error('Gagal cek sesi auth:', err);
+      }
+    };
+
+    checkSession();
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const sessionUser = session?.user || null;
+      if (sessionUser && isEmailAllowed(sessionUser.email)) {
+        setAdminUser(sessionUser);
+        setIsAdmin(true);
+      } else {
+        setAdminUser(null);
+        setIsAdmin(false);
+      }
+    });
+
+    return () => {
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  // Proses login email & password admin
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (!cleanEmail || !authPassword) {
+      setAuthError('Email dan kata sandi wajib diisi.');
+      return;
+    }
+
+    if (!isEmailAllowed(cleanEmail)) {
+      setAuthError('Email ini tidak terdaftar sebagai Admin/Pengurus.');
+      return;
+    }
+
+    if (!supabase) {
+      setAuthError('Supabase belum dikonfigurasi di Environment Variables Vercel.');
+      return;
+    }
+
+    try {
+      setAuthLoading(true);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: authPassword,
+      });
+
+      if (error) {
+        setAuthError(error.message || 'Login gagal. Periksa email & kata sandi.');
+        return;
+      }
+
+      setAdminUser(data.user);
+      setIsAdmin(true);
+      setShowAuthModal(false);
+      setAuthPassword('');
+      notify(`Login berhasil: ${data.user?.email}`);
+    } catch (err) {
+      console.error('Error login admin:', err);
+      setAuthError('Terjadi kesalahan saat login.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  // Proses keluar dari mode Admin
+  const handleAdminLogout = async () => {
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      setAdminUser(null);
+      setIsAdmin(false);
+      notify('Keluar dari mode Admin/Pengurus');
+    } catch (err) {
+      console.error('Gagal logout:', err);
+    }
   };
 
   // Splash Screen 7 Detik
@@ -278,23 +392,84 @@ export default function App() {
       {/* HEADER UTAMA */}
       <header className="px-4 pt-5 pb-3 max-w-md mx-auto flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-[#8A7B74]">Selamat datang di</p>
+          <p className="text-[11px] font-semibold text-[#8A7B74]">
+            {isAdmin ? `Admin • ${adminUser?.email || 'Pengurus'}` : 'Selamat datang di'}
+          </p>
           <h1 className="text-lg font-extrabold text-[#4A403A] truncate">Megantoro Smart</h1>
         </div>
         <button
           type="button"
           onClick={() => {
-            setIsAdmin((v) => !v);
-            notify(!isAdmin ? 'Mode Admin Aktif' : 'Mode Warga Aktif');
+            if (isAdmin) {
+              handleAdminLogout();
+            } else {
+              setAuthError('');
+              setShowAuthModal(true);
+            }
           }}
           className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition ${
             isAdmin ? 'soft-card-blue text-white' : 'soft-btn text-[#638BAA]'
           }`}
         >
-          <Settings className="w-3.5 h-3.5" />
-          {isAdmin ? 'Admin' : 'Warga'}
+          {isAdmin ? <LogOut className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+          {isAdmin ? 'Keluar' : 'Admin'}
         </button>
       </header>
+
+      {/* MODAL LOGIN EMAIL & PASSWORD ADMIN */}
+      {showAuthModal && (
+        <div className="fixed inset-0 z-50 bg-[#4A403A]/40 flex items-center justify-center p-4">
+          <div className="soft-card rounded-[2rem] p-5 w-full max-w-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[#638BAA]" />
+                <h2 className="text-sm font-extrabold">Login Admin & Pengurus</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(false)}
+                className="soft-btn w-8 h-8 rounded-full flex items-center justify-center text-[#7D6E67]"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdminLogin} className="space-y-3">
+              <input
+                type="email"
+                required
+                placeholder="Email pengurus (admin@megantoro.id)"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                className="soft-pill rounded-2xl px-3.5 py-2.5 text-xs w-full outline-none"
+              />
+              <input
+                type="password"
+                required
+                placeholder="Kata sandi"
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                className="soft-pill rounded-2xl px-3.5 py-2.5 text-xs w-full outline-none"
+              />
+
+              {authError && (
+                <p className="text-[11px] font-bold text-[#C85C5C] bg-[#FCE7E7] rounded-xl px-3 py-2">
+                  {authError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full soft-card-blue text-white py-2.5 rounded-full text-xs font-extrabold disabled:opacity-60"
+              >
+                {authLoading ? 'Memverifikasi...' : 'Masuk Mode Admin'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* KONTEN UTAMA */}
       <main className="px-4 max-w-md mx-auto space-y-5">
