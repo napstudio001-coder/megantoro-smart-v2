@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = "https://fwzxhesmrryaljcujhfe.supabase.co";
@@ -119,7 +119,6 @@ export default function App() {
     </div>
   );
 }
-import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   Wallet,
