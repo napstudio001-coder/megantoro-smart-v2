@@ -23,7 +23,10 @@ import {
   Settings,
   CheckCircle2,
   Phone,
-  Sparkles
+  Sparkles,
+  Lock,
+  LogOut,
+  X,
 } from 'lucide-react';
 
 // ==========================================
@@ -33,12 +36,16 @@ import {
 // 1. npm install @supabase/supabase-js
 // 2. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di Vercel
 // 3. Uncomment bagian client di bawah saat sudah siap di GitHub.
-//
 // import { createClient } from '@supabase/supabase-js';
 // const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 // const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 // export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
-
+import { createClient } from '@supabase/supabase-js';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const STATE_ROW_ID = 'megantoro_v2';
+const ALLOWED_ADMIN_EMAILS = ['admin@megantoro.id'];
 const FEATURE_ICONS = {
   kk: Users,
   jimpitan: Wallet,
