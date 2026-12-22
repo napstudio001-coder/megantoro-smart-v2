@@ -1209,7 +1209,7 @@ function KkModule({ appData, updateAppData, isAdmin, notify, onBack }) {
 // 2. JIMPITAN (CEKLIST M1-M4 + SHARE WA)
 // ==========================================
 function JimpitanModule({ appData, updateAppData, isAdmin, notify, onBack }) {
-  const nominal = Number(appData.jimpitanNominal || 2000);
+  const nominal = Number(appData.jimpitanNominal || 5000);
   const totalChecks = appData.jimpitanRecords.reduce(
     (s, r) => s + (r.checks || []).filter(Boolean).length,
     0
